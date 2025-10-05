@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Download All Works - {{ data.site_title }}</title>
+    <link rel="stylesheet" href="styles.css">
+
+<body>
+    <div class="container">
+        <header class="portfolio-header">
+            {% if data.portfolio.portrait %}
+            <img src="portrait/{{ data.portfolio.portrait }}" alt="{{ data.portfolio.fullName }}" class="portfolio-avatar">
+            {% endif %}
+            <h1 class="portfolio-title">{{ data.portfolio.fullName }}</h1>
+            <p class="portfolio-quote">{{ data.portfolio.quote }}</p>
+        </header>
+        
+        <nav class="portfolio-nav">
+            <ul>
+                <li><a href="index.html">About Me</a></li>
+                <li><a href="works.html">My Works</a></li>
+                <li><a href="graph.html">Creativity Tree</a></li>
+                <li><a href="downloads.html" class="active">Download All Works</a></li>
+                <li><a href="gallery.html">Galleries</a></li>
+            </ul>
+        </nav>
+        
+        <main>
+            <section class="portfolio-section">
+                <h2>Download All Works</h2>
+                <p>On this page you can download all my works. For convenience, works are grouped by creative fields.</p>
+                
+                <div class="downloads-header">
+                    <div class="downloads-info">
+                        <p>Total works: <strong>{{ data.content|length }}</strong></p>
+                        <p>Available for download: <strong>{{ data.content|selectattr('content_file')|list|length }}</strong></p>
+                    </div>
+<a href="all_works.zip" download class="btn btn-success">
+    <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor">
+        <path d="M8 10.5L4 6.5H6V2H10V6.5H12L8 10.5Z"/>
+        <path d="M14 12V14H2V12H0V14C0 15.1 0.9 16 2 16H14C15.1 16 16 15.1 16 14V12H14Z"/>
+    </svg>
+    Download All Works as Archive
+</a>
+                </div>
+                
+                {% for sphere_id, sphere in data.structure.fields.items() %}
+                {% set sphere_works = data.content|selectattr('sphere', 'equalto', sphere_id)|list %}
+                {% if sphere_works %}
+                <div class="downloads-category">
+                    <h3>{{ sphere.name }}</h3>
+                    <div class="downloads-list">
+                        {% for work in sphere_works %}
+                        {% if work.content_file %}
+                        <div class="download-item">
+                            <div class="download-info">
+                                <h4>{{ work.title }}</h4>
+                                <p class="download-meta">
+                                    {{ work.genre_name }}{% if work.topic_name %} • {{ work.topic_name }}{% endif %}
+                                    <span class="download-date">{{ work.creation_date }}</span>
+                                </p>
+                                <p class="download-desc">{{ work.description }}</p>
+                            </div>
+                            <div class="download-actions">
+                                <a href="content/{{ work.content_file }}" download class="btn btn-download">
+                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                                        <path d="M8 10.5L4 6.5H6V2H10V6.5H12L8 10.5Z"/>
+                                        <path d="M14 12V14H2V12H0V14C0 15.1 0.9 16 2 16H14C15.1 16 16 15.1 16 14V12H14Z"/>
+                                    </svg>
+                                    Download
+                                </a>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+                {% endfor %}
+            </section>
+        </main>
+        
+        <footer class="portfolio-footer">
+            <a href="https://github.com/warmraysofdawn/SoRUPP_eng" target="blank">Website created with SoRUPP</a>
+        </footer>
+    </div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const downloadAllBtn = document.getElementById('downloadAllBtn');
+            
+            downloadAllBtn.addEventListener('click', function() {
+                alert('The feature to download all works as an archive will be implemented in the future. For now, please download works individually.');
+            });
+        });
+    </script>
+</body>
+</html>

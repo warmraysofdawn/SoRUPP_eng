@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Creativity Tree - {{ data.site_title }}</title>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        :root {
+            --accent: {{ data.portfolio.accentColor }};
+        }
+        
+        #graph-container {
+            width: 100%;
+            height: 600px;
+            border: 1px solid var(--bg-accent);
+            border-radius: 4px;
+            margin-top: 20px;
+            position: relative;
+        }
+        
+        .graph-controls {
+            margin-bottom: 15px;
+        }
+        
+        .graph-controls button {
+            margin-right: 5px;
+            padding: 5px 10px;
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        
+        .graph-controls button:hover {
+            background-color: var(--accent-hover);
+        }
+        
+        #graph-tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 14px;
+            max-width: 300px;
+            z-index: 1000;
+            pointer-events: none;
+            display: none;
+        }
+        
+        #work-details-modal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: var(--bg-secondary);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        
+        #graph-legend {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(45, 45, 45, 0.9);
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            max-width: 200px;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Fixed: added portfolio-header class -->
+        <header class="portfolio-header">
+            {% if data.portfolio.portrait %}
+            <img src="portrait/{{ data.portfolio.portrait }}" alt="{{ data.portfolio.fullName }}" class="portfolio-avatar">
+            {% endif %}
+            <h1 class="portfolio-title">{{ data.portfolio.fullName }}</h1>
+            <p class="portfolio-quote">{{ data.portfolio.quote }}</p>
+        </header>
+        
+        <!-- Navigation already has correct portfolio-nav class -->
+        <nav class="portfolio-nav">
+            <ul>
+                <li><a href="index.html">About Me</a></li>
+                <li><a href="works.html">My Works</a></li>
+                <li><a href="graph.html" class="active">Creativity Tree</a></li>
+                <li><a href="downloads.html">Download All Works</a></li>
+                <li><a href="gallery.html">Galleries</a></li>
+            </ul>
+        </nav>
+
+        <main>
+            <!-- Fixed: added portfolio-section class -->
+            <section class="portfolio-section">
+                <h2>Creativity Tree</h2>
+                <p>Visual representation of all works and their interconnections. Click on a node for detailed information.</p>
+                
+                <div class="graph-controls">
+                    <button id="filter-sphere" class="btn">Filter by Fields</button>
+                    <button id="filter-genre" class="btn">Filter by Genres</button>
+                    <button id="reset-filters" class="btn">Reset Filters</button>
+                </div>
+                
+                <div id="graph-container"></div>
+            </section>
+        </main>
+        
+        <!-- Fixed: added portfolio-footer class -->
+        <footer class="portfolio-footer">
+            <a href="https://github.com/warmraysofdawn/SoRUPP_eng" target="blank">Website created with SoRUPP</a>
+        </footer>
+    </div>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.23.0/cytoscape.min.js"></script>
+    <script>
+        window.graphData = {{ data | tojson }};
+    </script>
+    <script src="graph.js"></script>
+</body>
+</html>

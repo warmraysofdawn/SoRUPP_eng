@@ -1,0 +1,1071 @@
+import os
+import json
+import shutil
+from datetime import datetime
+from flask import Flask, render_template, request, jsonify, send_file, send_from_directory
+from flask_cors import CORS
+import zipfile
+import re
+from io import BytesIO
+
+app = Flask(__name__)
+CORS(app, origins=["http://127.0.0.1:5000", "http://localhost:5000"])
+app.config['UPLOAD_FOLDER'] = 'static/uploads'
+app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024
+
+# Ensure directories exist
+os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+os.makedirs('data', exist_ok=True)
+os.makedirs('static/templates', exist_ok=True)
+
+# Data structure (full version)
+structure = {
+    "spheres": {
+        "programming": {
+            "name": "Programming",
+            "genre_type": "language",
+            "topic_type": "application_domain",
+            "genres": [
+                {
+                    "id": "py", 
+                    "name": "Python",
+                    "topics": [
+                        "Web Backend", "Data Science", "Machine Learning", "DevOps",
+                        "Automation", "AI", "Computer Vision", "NLP"
+                    ]
+                },
+                {
+                    "id": "js", 
+                    "name": "JavaScript",
+                    "topics": [
+                        "Web Frontend", "Web Backend", "Mobile Applications", "Desktop",
+                        "Games", "Animations", "PWA", "Cross-platform Applications"
+                    ]
+                },
+                {
+                    "id": "java", 
+                    "name": "Java",
+                    "topics": [
+                        "Web Backend", "Mobile Applications", "Enterprise Systems", "Big Data",
+                        "Microservices", "Cloud Computing", "Financial Technologies"
+                    ]
+                },
+                {
+                    "id": "cpp", 
+                    "name": "C++",
+                    "topics": [
+                        "Game Development", "Embedded Systems", "Desktop", "High-performance Computing",
+                        "Graphics Applications", "System Programming", "Robotics"
+                    ]
+                },
+                {
+                    "id": "cs", 
+                    "name": "C#",
+                    "topics": [
+                        "Game Development", "Desktop", "Web Backend", "Mobile Applications",
+                        "VR/AR", "Enterprise Applications", "Internet of Things"
+                    ]
+                },
+                {
+                    "id": "php", 
+                    "name": "PHP",
+                    "topics": [
+                        "Web Backend", "CMS", "E-commerce",
+                        "Frameworks", "API", "Caching", "Security"
+                    ]
+                },
+                {
+                    "id": "go", 
+                    "name": "Go",
+                    "topics": [
+                        "Web Backend", "DevOps", "Microservices", "Network Applications",
+                        "Cloud-native Applications", "CLI Utilities", "High-load Systems"
+                    ]
+                },
+                {
+                    "id": "rust", 
+                    "name": "Rust",
+                    "topics": [
+                        "System Programming", "Web Backend", "Embedded Systems", "Blockchain",
+                        "Network Services", "Cryptography", "WebAssembly"
+                    ]
+                },
+                {
+                    "id": "sql", 
+                    "name": "SQL",
+                    "topics": [
+                        "Databases", "Data Analysis", "Business Intelligence",
+                        "Query Optimization", "Data Warehouses", "ETL", "Reporting"
+                    ]
+                },
+                {
+                    "id": "html_css", 
+                    "name": "HTML/CSS",
+                    "topics": [
+                        "Web Frontend", "UI/UX", "Responsive Design",
+                        "Preprocessors", "Animations", "Accessibility", "Cross-browser Compatibility"
+                    ]
+                },
+                {
+                    "id": "r", 
+                    "name": "R",
+                    "topics": [
+                        "Data Science", "Statistics", "Biostatistics", "Research",
+                        "Data Visualization", "Econometrics", "Genetic Analysis"
+                    ]
+                },
+                {
+                    "id": "ruby", 
+                    "name": "Ruby",
+                    "topics": [
+                        "Web Backend", "Automation", "Prototyping",
+                        "Scripts", "Testing", "Web Scraping"
+                    ]
+                },
+                {
+                    "id": "swift", 
+                    "name": "Swift",
+                    "topics": [
+                        "Mobile Applications", "Desktop", "Apple Ecosystem",
+                        "UI Development", "ARKit", "WatchOS", "Security"
+                    ]
+                },
+                {
+                    "id": "kotlin", 
+                    "name": "Kotlin",
+                    "topics": [
+                        "Mobile Applications", "Web Backend", "Android Development",
+                        "Cross-platform Development", "Native Applications", "Coroutines"
+                    ]
+                },
+                {
+                    "id": "other_lang", 
+                    "name": "Other Language",
+                    "topics": [
+                        "Other Application Domain",
+                        "Specialized Computing", "Educational Projects"
+                    ]
+                }
+            ]
+        },
+        "literature": {
+            "name": "Literature",
+            "genre_type": "literary_genre",
+            "topic_type": "theme",
+            "genres": [
+                {
+                    "id": "fantasy", 
+                    "name": "Fantasy",
+                    "topics": [
+                        "Adventure", "Magic", "Mythology", "Good and Evil",
+                        "Epic Battles", "Worldview", "Quests", "Ancient Prophecies"
+                    ]
+                },
+                {
+                    "id": "sci_fi", 
+                    "name": "Science Fiction",
+                    "topics": [
+                        "Future", "Technology", "Space", "Dystopia",
+                        "AI and Robots", "Alternative History", "Cyberpunk", "Transhumanism"
+                    ]
+                },
+                {
+                    "id": "detective", 
+                    "name": "Detective",
+                    "topics": [
+                        "Crime", "Mystery", "Investigation", "Justice",
+                        "Psychological Thriller", "Criminal", "Judicial System", "Espionage"
+                    ]
+                },
+                {
+                    "id": "romance", 
+                    "name": "Romance",
+                    "topics": [
+                        "Love", "Relationships", "Family", "Emotions",
+                        "Relationship Drama", "Wedding", "Betrayal", "Romantic Travel"
+                    ]
+                },
+                {
+                    "id": "horror", 
+                    "name": "Horror",
+                    "topics": [
+                        "Fear", "Death", "Supernatural", "Psychological Horror",
+                        "Paranormal", "Survival", "Demons", "Curses"
+                    ]
+                },
+                {
+                    "id": "realism", 
+                    "name": "Realism",
+                    "topics": [
+                        "Society", "Everyday Life", "Social Problems", "Psychology",
+                        "Moral Dilemmas", "Class Differences", "Family Values"
+                    ]
+                },
+                {
+                    "id": "poetry", 
+                    "name": "Poetry",
+                    "topics": [
+                        "Emotions", "Nature", "Love", "Philosophy",
+                        "Spirituality", "Civil Lyrics", "Imagism", "Symbolism"
+                    ]
+                },
+                {
+                    "id": "drama", 
+                    "name": "Dramaturgy",
+                    "topics": [
+                        "Conflict", "Relationships", "Society", "Tragedy",
+                        "Moral Choice", "Fate", "Power", "Betrayal"
+                    ]
+                },
+                {
+                    "id": "prose", 
+                    "name": "Prose (short form)",
+                    "topics": [
+                        "Everyday Life", "Character Research", "Moments", "Observations",
+                        "Miniatures", "Sketches", "Essay Writing"
+                    ]
+                },
+                {
+                    "id": "nonfiction", 
+                    "name": "Non-fiction",
+                    "topics": [
+                        "History", "Biography", "Science", "Politics",
+                        "Travel", "Memoirs", "Research", "Popular Psychology"
+                    ]
+                },
+                {
+                    "id": "other_lit", 
+                    "name": "Other Genre",
+                    "topics": [
+                        "Other Theme",
+                        "Experimental Literature", "Postmodernism"
+                    ]
+                }
+            ]
+        },
+        "science_pop": {
+            "name": "Popular Science / Pedagogy",
+            "genre_type": "science",
+            "topic_type": "specialization",
+            "genres": [
+                {
+                    "id": "physics", 
+                    "name": "Physics",
+                    "topics": [
+                        "Quantum Physics", "Thermodynamics", "Theory of Relativity", "Cosmology",
+                        "Astrophysics", "Particle Physics", "Nanotechnology", "Energy"
+                    ]
+                },
+                {
+                    "id": "math", 
+                    "name": "Mathematics",
+                    "topics": [
+                        "Algebra", "Geometry", "Mathematical Analysis", "Number Theory",
+                        "Discrete Mathematics", "Probability Theory", "Mathematical Modeling"
+                    ]
+                },
+                {
+                    "id": "chemistry", 
+                    "name": "Chemistry",
+                    "topics": [
+                        "Organic Chemistry", "Biochemistry", "Materials Science", "Chemical Reactions",
+                        "Inorganic Chemistry", "Polymer Chemistry", "Environmental Chemistry"
+                    ]
+                },
+                {
+                    "id": "biology", 
+                    "name": "Biology",
+                    "topics": [
+                        "Genetics", "Evolution", "Ecology", "Microbiology",
+                        "Biotechnology", "Biodiversity", "Physiology", "Virology"
+                    ]
+                },
+                {
+                    "id": "medicine", 
+                    "name": "Medicine",
+                    "topics": [
+                        "Anatomy", "Pharmacology", "Diseases", "Public Health",
+                        "Diagnostics", "Surgery", "Pediatrics", "Gerontology"
+                    ]
+                },
+                {
+                    "id": "astronomy", 
+                    "name": "Astronomy",
+                    "topics": [
+                        "Black Holes", "Planets", "Stars", "Cosmology",
+                        "Galaxies", "Dark Matter", "Exoplanets", "Space Research"
+                    ]
+                },
+                {
+                    "id": "geology", 
+                    "name": "Geology",
+                    "topics": [
+                        "Minerals", "Tectonics", "Fossils", "Natural Resources",
+                        "Volcanoes", "Earthquakes", "Paleontology", "Geochemistry"
+                    ]
+                },
+                {
+                    "id": "psychology_sci", 
+                    "name": "Psychology",
+                    "topics": [
+                        "Cognitive Psychology", "Developmental Psychology", "Clinical Psychology", "Social Psychology",
+                        "Neuropsychology", "Behavioral Psychology", "Psychotherapy"
+                    ]
+                },
+                {
+                    "id": "history_sci", 
+                    "name": "History",
+                    "topics": [
+                        "Ancient Rome", "World War II", "Middle Ages", "Renaissance",
+                        "Ancient Greece", "Russian History", "Age of Enlightenment", "Cold War"
+                    ]
+                },
+                {
+                    "id": "linguistics", 
+                    "name": "Linguistics",
+                    "topics": [
+                        "Phonetics", "Syntax", "Semantics", "Language Acquisition",
+                        "Sociolinguistics", "Psycholinguistics", "Computational Linguistics"
+                    ]
+                },
+                {
+                    "id": "economics", 
+                    "name": "Economics",
+                    "topics": [
+                        "Markets", "Macroeconomics", "Microeconomics", "Finance",
+                        "International Economics", "Economic Growth", "Stock Trading"
+                    ]
+                },
+                {
+                    "id": "philosophy_sci", 
+                    "name": "Philosophy",
+                    "topics": [
+                        "Ethics", "Epistemology", "Metaphysics", "Logic",
+                        "Philosophy of Mind", "Political Philosophy", "Philosophy of Science"
+                    ]
+                },
+                {
+                    "id": "other_sci", 
+                    "name": "Other Science",
+                    "topics": [
+                        "Other Specialization",
+                        "Anthropology", "Archaeology", "Cultural Studies"
+                    ]
+                }
+            ]
+        },
+        "digital_art": {
+            "name": "Digital Art",
+            "genre_type": "style",
+            "topic_type": "technique",
+            "genres": [
+                {
+                    "id": "realism_d", 
+                    "name": "Realism",
+                    "topics": ["Portraits", "Landscapes", "Still Life", "Hyperrealism"]
+                },
+                {
+                    "id": "stylized", 
+                    "name": "Stylization",
+                    "topics": ["Characters", "Environment", "Art Direction", "Branding"]
+                },
+                {
+                    "id": "pixel", 
+                    "name": "Pixel Art",
+                    "topics": ["Retro Games", "Animations", "Tilesets", "Sprites"]
+                },
+                {
+                    "id": "low_poly", 
+                    "name": "Low Poly",
+                    "topics": ["Stylized Models", "Optimization", "Mobile Graphics", "Architecture"]
+                },
+                {
+                    "id": "vector", 
+                    "name": "Vector Graphics",
+                    "topics": ["Logos", "Illustrations", "Infographics", "Fonts"]
+                },
+                {
+                    "id": "concept", 
+                    "name": "Concept Art",
+                    "topics": ["Characters", "Environment", "Vehicles", "Creatures"]
+                },
+                {
+                    "id": "photo_manip", 
+                    "name": "Photo Manipulation",
+                    "topics": ["Collages", "Surrealism", "Advertising Images", "Fantasy"]
+                },
+                {
+                    "id": "3d_modeling", 
+                    "name": "3D Modeling",
+                    "topics": ["Characters", "Architecture", "Product Design", "Visualization"]
+                },
+                {
+                    "id": "abstract_d", 
+                    "name": "Abstract Art",
+                    "topics": ["Geometric Forms", "Textures", "Experiments", "Digital Installations"]
+                },
+                {
+                    "id": "other_d_style", 
+                    "name": "Other Style",
+                    "topics": ["Experimental Techniques", "Mixed Media", "Generative Art"]
+                }
+            ]
+        },
+        "traditional_art": {
+            "name": "Visual Arts",
+            "genre_type": "style",
+            "topic_type": "technique",
+            "genres": [
+                {
+                    "id": "realism_t", 
+                    "name": "Realism",
+                    "topics": ["Oil", "Acrylic", "Watercolor", "Pencil", "Engraving", "Pastel"]
+                },
+                {
+                    "id": "impressionism", 
+                    "name": "Impressionism",
+                    "topics": ["Oil", "Pastel", "Watercolor", "Tempera", "Gouache"]
+                },
+                {
+                    "id": "expressionism", 
+                    "name": "Expressionism",
+                    "topics": ["Oil", "Acrylic", "Mixed Techniques", "Lithography", "Engraving"]
+                },
+                {
+                    "id": "abstractionism", 
+                    "name": "Abstract Art",
+                    "topics": ["Acrylic", "Mixed Techniques", "Oil", "Collage", "Enamel"]
+                },
+                {
+                    "id": "surrealism", 
+                    "name": "Surrealism",
+                    "topics": ["Oil", "Acrylic", "Mixed Techniques", "Fresco", "Assemblage"]
+                },
+                {
+                    "id": "cubism", 
+                    "name": "Cubism",
+                    "topics": ["Oil", "Acrylic", "Charcoal", "Collage", "Gouache"]
+                },
+                {
+                    "id": "modern", 
+                    "name": "Modern",
+                    "topics": ["Oil", "Watercolor", "Ink", "Stained Glass", "Mosaic"]
+                },
+                {
+                    "id": "avant_garde", 
+                    "name": "Avant-garde",
+                    "topics": ["Mixed Techniques", "Oil", "Acrylic", "Installation", "Ready-made"]
+                },
+                {
+                    "id": "other_t_style", 
+                    "name": "Other Style",
+                    "topics": ["Other Technique", "Experimental Materials", "Native Painting"]
+                }
+            ]
+        },
+        "science_research": {
+            "name": "Scientific Works",
+            "genre_type": "science",
+            "topic_type": "specialization",
+            "genres": [
+                {
+                    "id": "physics_r", 
+                    "name": "Physics",
+                    "topics": [
+                        "Quantum Physics", "Thermodynamics", "Optics", "Particle Physics",
+                        "Condensed Matter Physics", "Nuclear Physics", "Plasma"
+                    ]
+                },
+                {
+                    "id": "math_r", 
+                    "name": "Mathematics",
+                    "topics": [
+                        "Algebra", "Topology", "Statistics", "Applied Mathematics",
+                        "Differential Equations", "Graph Theory", "Numerical Methods"
+                    ]
+                },
+                {
+                    "id": "chemistry_r", 
+                    "name": "Chemistry",
+                    "topics": [
+                        "Organic Chemistry", "Physical Chemistry", "Analytical Chemistry", "Polymers",
+                        "Surface Chemistry", "Electrochemistry", "Crystallography"
+                    ]
+                },
+                {
+                    "id": "biology_r", 
+                    "name": "Biology",
+                    "topics": [
+                        "Genetics", "Neuroscience", "Molecular Biology", "Ecology",
+                        "Bioinformatics", "Structural Biology", "Evolutionary Biology"
+                    ]
+                },
+                {
+                    "id": "medicine_r", 
+                    "name": "Medicine",
+                    "topics": [
+                        "Immunology", "Genetics", "Neuroscience", "Epidemiology",
+                        "Cardiology", "Oncology", "Genomics"
+                    ]
+                },
+                {
+                    "id": "astronomy_r", 
+                    "name": "Astronomy",
+                    "topics": [
+                        "Black Holes", "Exoplanets", "Cosmology", "Stellar Evolution",
+                        "Radio Astronomy", "Space Dynamics", "Astrobiology"
+                    ]
+                },
+                {
+                    "id": "geology_r", 
+                    "name": "Geology",
+                    "topics": [
+                        "Mineralogy", "Geophysics", "Paleontology", "Hydrology",
+                        "Seismology", "Volcanology", "Geochemistry"
+                    ]
+                },
+                {
+                    "id": "psychology_r", 
+                    "name": "Psychology",
+                    "topics": [
+                        "Cognitive Psychology", "Clinical Psychology", "Neuropsychology", "Social Psychology",
+                        "Psychometrics", "Psycholinguistics", "Cross-cultural Studies"
+                    ]
+                },
+                {
+                    "id": "history_r", 
+                    "name": "History",
+                    "topics": [
+                        "Ancient Rome", "World War II", "Medieval History", "Modern History",
+                        "Economic History", "Art History", "Oral History"
+                    ]
+                },
+                {
+                    "id": "linguistics_r", 
+                    "name": "Linguistics",
+                    "topics": [
+                        "Sociolinguistics", "Computational Linguistics", "Historical Linguistics", "Phonology",
+                        "Corpus Linguistics", "Dialectology", "Pragmatics"
+                    ]
+                },
+                {
+                    "id": "economics_r", 
+                    "name": "Economics",
+                    "topics": [
+                        "Markets", "Econometrics", "Development Economics", "Labor Economics",
+                        "Behavioral Economics", "International Economics", "Public Policy"
+                    ]
+                },
+                {
+                    "id": "philosophy_r", 
+                    "name": "Philosophy",
+                    "topics": [
+                        "Ethics", "Philosophy of Science", "Metaphysics", "Aesthetics",
+                        "Philosophy of Language", "Political Philosophy", "Logic"
+                    ]
+                },
+                {
+                    "id": "other_sci_r", 
+                    "name": "Other Science",
+                    "topics": [
+                        "Other Specialization",
+                        "Interdisciplinary Research", "Science Studies"
+                    ]
+                }
+            ]
+        }
+    }
+}
+
+# Load data
+def load_data():
+    try:
+        with open('data/content.json', 'r', encoding='utf-8') as f:
+            content = json.load(f)
+    except:
+        content = []
+    
+    try:
+        with open('data/portfolio.json', 'r', encoding='utf-8') as f:
+            portfolio = json.load(f)
+    except:
+        portfolio = {
+            "portrait": None,
+            "fullName": "",
+            "quote": "",
+            "bio": "",
+            "accentColor": "#8a5c2d",
+            "template": "default",
+            "metaTags": {
+                "title": "",
+                "description": "",
+                "keywords": ""
+            }
+        }
+    
+    try:
+        with open('data/galleries.json', 'r', encoding='utf-8') as f:
+            galleries = json.load(f)
+    except:
+        galleries = []
+    
+    return content, portfolio, galleries
+
+def save_data(content, portfolio, galleries):
+    with open('data/content.json', 'w', encoding='utf-8') as f:
+        json.dump(content, f, ensure_ascii=False, indent=2)
+    
+    with open('data/portfolio.json', 'w', encoding='utf-8') as f:
+        json.dump(portfolio, f, ensure_ascii=False, indent=2)
+    
+    with open('data/galleries.json', 'w', encoding='utf-8') as f:
+        json.dump(galleries, f, ensure_ascii=False, indent=2)
+
+# Get available templates
+def get_available_templates():
+    templates = []
+    templates_dir = 'static/templates'
+    
+    if os.path.exists(templates_dir):
+        for item in os.listdir(templates_dir):
+            if os.path.isdir(os.path.join(templates_dir, item)):
+                template_path = os.path.join(templates_dir, item)
+                preview_path = os.path.join(template_path, 'preview.jpg')
+                css_path = os.path.join(template_path, 'styles.css')
+                
+                if os.path.exists(css_path):
+                    template = {
+                        'name': item,
+                        'preview': f'/static/templates/{item}/preview.jpg' if os.path.exists(preview_path) else None,
+                        'hasPreview': os.path.exists(preview_path)
+                    }
+                    templates.append(template)
+    
+    return templates
+
+@app.route('/')
+def index():
+    templates = get_available_templates()
+    return render_template('index.html', templates=templates)
+
+@app.route('/api/templates')
+def get_templates():
+    templates = get_available_templates()
+    return jsonify(templates)
+
+@app.route('/api/templates/<template_name>/preview')
+def get_template_preview(template_name):
+    try:
+        return send_from_directory(f'static/templates/{template_name}', 'preview.jpg')
+    except:
+        return jsonify({"error": "Preview not found"}), 404
+
+@app.route('/api/templates/<template_name>/styles')
+def get_template_styles(template_name):
+    try:
+        return send_from_directory(f'static/templates/{template_name}', 'styles.css')
+    except:
+        return jsonify({"error": "Template not found"}), 404
+
+@app.route('/api/structure')
+def get_structure():
+    return jsonify(structure)
+
+@app.route('/api/content', methods=['GET'])
+def get_content():
+    content, portfolio, galleries = load_data()
+    return jsonify(content)
+
+@app.route('/api/content', methods=['POST'])
+def add_content():
+    content, portfolio, galleries = load_data()
+    
+    # Get form data
+    data = request.form.to_dict()
+    files = request.files
+    
+    # Handle file uploads
+    content_filename = None
+    cover_filename = None
+    
+    if 'contentFile' in files:
+        file = files['contentFile']
+        if file.filename != '':
+            content_filename = f"{datetime.now().timestamp()}_{file.filename}"
+            file.save(os.path.join(app.config['UPLOAD_FOLDER'], content_filename))
+    
+    if 'coverFile' in files:
+        file = files['coverFile']
+        if file.filename != '':
+            cover_filename = f"{datetime.now().timestamp()}_{file.filename}"
+            file.save(os.path.join(app.config['UPLOAD_FOLDER'], cover_filename))
+    
+    # Create new content item
+    new_id = max([item['id'] for item in content] or [0]) + 1
+    
+    content_item = {
+        'id': new_id,
+        'title': data.get('title', ''),
+        'description': data.get('description', ''),
+        'creation_date': data.get('creationDate', ''),
+        'upload_date': datetime.now().isoformat(),
+        'sphere': data.get('sphere', ''),
+        'genre': data.get('genre', ''),
+        'topic': data.get('topic', ''),
+        'related': [int(id.strip()) for id in data.get('relatedIds', '').split(',') if id.strip()],
+        'content_file': content_filename,
+        'cover_file': cover_filename,
+        'username': data.get('username', '')
+    }
+    
+    content.append(content_item)
+    save_data(content, portfolio, galleries)
+    
+    return jsonify({'status': 'success', 'id': new_id})
+
+@app.route('/api/content/<int:content_id>', methods=['DELETE'])
+def delete_content(content_id):
+    content, portfolio, galleries = load_data()
+    
+    # Find and remove content item
+    content = [item for item in content if item['id'] != content_id]
+    
+    save_data(content, portfolio, galleries)
+    return jsonify({'status': 'success'})
+
+@app.route('/api/portfolio', methods=['GET'])
+def get_portfolio():
+    _, portfolio, _ = load_data()
+    return jsonify(portfolio)
+
+@app.route('/api/portfolio', methods=['POST'])
+def update_portfolio():
+    content, portfolio, galleries = load_data()
+    data = request.form.to_dict()
+    files = request.files
+    
+    # Handle portrait upload
+    if 'portrait' in files:
+        file = files['portrait']
+        if file.filename != '':
+            portrait_filename = f"portrait_{datetime.now().timestamp()}_{file.filename}"
+            file.save(os.path.join(app.config['UPLOAD_FOLDER'], portrait_filename))
+            portfolio['portrait'] = portrait_filename
+    
+    # Update portfolio data
+    portfolio.update({
+        'fullName': data.get('fullName', ''),
+        'quote': data.get('quote', ''),
+        'bio': data.get('bio', ''),
+        'accentColor': data.get('accentColor', '#8a5c2d'),
+        'template': data.get('template', 'default'),
+        'metaTags': {
+            'title': data.get('metaTitle', ''),
+            'description': data.get('metaDescription', ''),
+            'keywords': data.get('metaKeywords', '')
+        }
+    })
+    
+    save_data(content, portfolio, galleries)
+    return jsonify({'status': 'success'})
+
+@app.route('/api/galleries', methods=['GET'])
+def get_galleries():
+    _, _, galleries = load_data()
+    return jsonify(galleries)
+
+@app.route('/api/galleries', methods=['POST'])
+def create_gallery():
+    content, portfolio, galleries = load_data()
+    data = request.form.to_dict()
+    files = request.files.getlist('galleryImages')
+    
+    # Handle gallery images upload
+    image_filenames = []
+    for file in files:
+        if file.filename != '':
+            filename = f"gallery_{datetime.now().timestamp()}_{file.filename}"
+            file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
+            image_filenames.append(filename)
+    
+    # Create new gallery
+    new_id = max([gallery['id'] for gallery in galleries] or [0]) + 1
+    
+    gallery = {
+        'id': new_id,
+        'title': data.get('title', ''),
+        'description': data.get('description', ''),
+        'type': data.get('type', 'grid'),
+        'images': image_filenames,
+        'created_date': datetime.now().isoformat()
+    }
+    
+    galleries.append(gallery)
+    save_data(content, portfolio, galleries)
+    
+    return jsonify({'status': 'success', 'id': new_id})
+
+@app.route('/api/galleries/<int:gallery_id>', methods=['DELETE'])
+def delete_gallery(gallery_id):
+    content, portfolio, galleries = load_data()
+    
+    # Find and remove gallery
+    galleries = [gallery for gallery in galleries if gallery['id'] != gallery_id]
+    
+    save_data(content, portfolio, galleries)
+    return jsonify({'status': 'success'})
+
+def process_template_for_seo(template_content, is_index=False):
+    """
+    Processes HTML content to create human-readable URLs
+    """
+    # Replace all .html file links with clean paths
+    template_content = re.sub(r'href="([^"/]+)\.html"', r'href="/\1"', template_content)
+    
+    # SPECIAL RULE: replace links to main page
+    template_content = re.sub(r'href="(/?index)"', r'href="/"', template_content)
+    
+    # For non-main pages add correct resource paths
+    if not is_index:
+        template_content = template_content.replace('src="content/', 'src="/content/')
+        template_content = template_content.replace('src="covers/', 'src="/covers/')
+        template_content = template_content.replace('src="galleries/', 'src="/galleries/')
+        template_content = template_content.replace('src="portrait/', 'src="/portrait/')
+        template_content = template_content.replace('href="styles.css"', 'href="/styles.css"')
+        template_content = template_content.replace('src="graph.js"', 'src="/graph.js"')
+        template_content = template_content.replace('src="gallery.js"', 'src="/gallery.js"')
+    
+    return template_content
+
+# Updated export function with saving to Downloads
+@app.route('/api/export', methods=['POST'])
+def export_site():
+    content, portfolio, galleries = load_data()
+    data = request.json
+    
+    username = data.get('username', 'user')
+    site_title = data.get('siteTitle', 'Creative Works Portfolio')
+    template_name = portfolio.get('template', 'default')
+    
+    # Create in-memory ZIP file
+    memory_file = BytesIO()
+    with zipfile.ZipFile(memory_file, 'w') as zf:
+        # Add data.json
+        export_data = {
+            'user': username,
+            'site_title': site_title,
+            'generated_at': datetime.now().isoformat(),
+            'portfolio': portfolio,
+            'content': content,
+            'galleries': galleries,
+            'structure': structure
+        }
+        zf.writestr('data.json', json.dumps(export_data, ensure_ascii=False, indent=2))
+        
+        # Create a separate ZIP with all works
+        all_works_zip = BytesIO()
+        with zipfile.ZipFile(all_works_zip, 'w') as works_zip:
+            for item in content:
+                if item['content_file']:
+                    file_path = os.path.join(app.config['UPLOAD_FOLDER'], item['content_file'])
+                    if os.path.exists(file_path):
+                        # Use original filename but add ID to avoid conflicts
+                        original_name = item['content_file'].split('_', 1)[1] if '_' in item['content_file'] else item['content_file']
+                        works_zip.write(file_path, f"{item['id']}_{original_name}")
+        
+        all_works_zip.seek(0)
+        zf.writestr('all_works.zip', all_works_zip.getvalue())
+        
+        # Add uploaded files
+        for item in content:
+            if item['content_file']:
+                file_path = os.path.join(app.config['UPLOAD_FOLDER'], item['content_file'])
+                if os.path.exists(file_path):
+                    zf.write(file_path, f"content/{item['content_file']}")
+            
+            if item['cover_file']:
+                file_path = os.path.join(app.config['UPLOAD_FOLDER'], item['cover_file'])
+                if os.path.exists(file_path):
+                    zf.write(file_path, f"covers/{item['cover_file']}")
+        
+        # Add gallery images
+        for gallery in galleries:
+            for image in gallery['images']:
+                file_path = os.path.join(app.config['UPLOAD_FOLDER'], image)
+                if os.path.exists(file_path):
+                    zf.write(file_path, f"galleries/{image}")
+        
+        if portfolio.get('portrait'):
+            file_path = os.path.join(app.config['UPLOAD_FOLDER'], portfolio['portrait'])
+            if os.path.exists(file_path):
+                zf.write(file_path, f"portrait/{portfolio['portrait']}")
+        
+        # Add HTML templates with proper data and SEO-friendly URLs
+        index_html = render_template('export_index.html', 
+                                   data=export_data, 
+                                   structure=structure)
+        works_html = render_template('export_works.html', 
+                                   data=export_data, 
+                                   structure=structure)
+        graph_html = render_template('export_graph.html', 
+                                   data=export_data, 
+                                   structure=structure)
+        downloads_html = render_template('export_downloads.html', 
+                                      data=export_data, 
+                                      structure=structure)
+        gallery_html = render_template('export_gallery.html', 
+                                     data=export_data, 
+                                     structure=structure)
+        
+        # Process templates for SEO-friendly URLs
+        index_html = process_template_for_seo(index_html, is_index=True)
+        works_html = process_template_for_seo(works_html)
+        graph_html = process_template_for_seo(graph_html)
+        downloads_html = process_template_for_seo(downloads_html)
+        gallery_html = process_template_for_seo(gallery_html)
+        
+        # Create directory structure for human-readable URLs
+        zf.writestr('index.html', index_html)
+        zf.writestr('works/index.html', works_html)
+        zf.writestr('graph/index.html', graph_html)
+        zf.writestr('downloads/index.html', downloads_html)
+        zf.writestr('gallery/index.html', gallery_html)
+        
+        # Add JavaScript files
+        with open('static/graph.js', 'r', encoding='utf-8') as f:
+            zf.writestr('graph.js', f.read())
+        
+        with open('static/gallery.js', 'r', encoding='utf-8') as f:
+            zf.writestr('gallery.js', f.read())
+        
+        # Add CSS from selected template
+        template_path = f'static/templates/{template_name}/styles.css'
+        if os.path.exists(template_path):
+            with open(template_path, 'r', encoding='utf-8') as f:
+                zf.writestr('styles.css', f.read())
+        else:
+            # Fallback to default template
+            with open('static/templates/default/styles.css', 'r', encoding='utf-8') as f:
+                zf.writestr('styles.css', f.read())
+        
+        # Add .htaccess for Apache servers
+        htaccess_content = '''
+RewriteEngine On
+
+# Remove .html extension
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}\.html -f
+RewriteRule ^(.*)$ $1.html [L]
+
+# Redirect .html URLs to clean URLs
+RewriteCond %{THE_REQUEST} /([^.]+)\.html [NC]
+RewriteRule ^ /%1 [NC,L,R]
+'''
+        zf.writestr('.htaccess', htaccess_content)
+        
+        # Add _redirects for Netlify
+        redirects_content = '''
+/index.html    /    200
+/works/index.html    /works    200
+/graph/index.html    /graph    200
+/downloads/index.html    /downloads    200
+/gallery/index.html    /gallery    200
+'''
+        zf.writestr('_redirects', redirects_content)
+    
+    memory_file.seek(0)
+    
+    # Additionally save file to Downloads folder
+    try:
+        downloads_path = os.path.join(os.path.expanduser('~'), 'Downloads')
+        export_base_path = os.path.join(downloads_path, 'SoRUPP_Exports')
+        os.makedirs(export_base_path, exist_ok=True)
+        
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        zip_filename = f'portfolio_{username}_{timestamp}.zip'
+        zip_filepath = os.path.join(export_base_path, zip_filename)
+        
+        with open(zip_filepath, 'wb') as f:
+            f.write(memory_file.getvalue())
+            
+        print(f"ZIP file also saved to: {zip_filepath}")
+    except Exception as e:
+        print(f"Error saving to Downloads: {e}")
+    
+    # Return file for download
+    memory_file.seek(0)
+    
+    return send_file(
+        memory_file,
+        download_name=f'portfolio_{username}.zip',
+        as_attachment=True,
+        mimetype='application/zip'
+    )
+
+# Endpoint for downloading already saved file
+@app.route('/api/download-export/<filename>')
+def download_export(filename):
+    downloads_path = os.path.join(os.path.expanduser('~'), 'Downloads')
+    export_base_path = os.path.join(downloads_path, 'SoRUPP_Exports')
+    
+    try:
+        return send_from_directory(
+            export_base_path, 
+            filename, 
+            as_attachment=True,
+            download_name=filename
+        )
+    except FileNotFoundError:
+        return jsonify({'status': 'error', 'message': 'File not found'}), 404
+
+# Endpoint for getting list of exported files
+@app.route('/api/exported-files', methods=['GET'])
+def get_exported_files():
+    downloads_path = os.path.join(os.path.expanduser('~'), 'Downloads')
+    export_base_path = os.path.join(downloads_path, 'SoRUPP_Exports')
+    
+    if not os.path.exists(export_base_path):
+        return jsonify([])
+    
+    files = []
+    for filename in os.listdir(export_base_path):
+        if filename.endswith('.zip'):
+            filepath = os.path.join(export_base_path, filename)
+            stat = os.stat(filepath)
+            files.append({
+                'name': filename,
+                'path': filepath,
+                'size': stat.st_size,
+                'created': datetime.fromtimestamp(stat.st_ctime).isoformat()
+            })
+    
+    # Sort by creation date (newest first)
+    files.sort(key=lambda x: x['created'], reverse=True)
+    return jsonify(files)
+
+@app.route('/uploads/<filename>')
+def uploaded_file(filename):
+    return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
+
+@app.route('/favicon.ico')
+def favicon():
+    return send_from_directory('static', 'favicon.ico')
+
+@app.route('/api/process-seo', methods=['POST'])
+def process_seo():
+    try:
+        # Run SEO processor
+        import subprocess
+        result = subprocess.run(['python', 'seo_url_processor.py', 'export_directory'], 
+                              capture_output=True, text=True)
+        
+        if result.returncode == 0:
+            return jsonify({'status': 'success', 'message': 'SEO optimization completed'})
+        else:
+            return jsonify({'status': 'error', 'message': result.stderr}), 500
+            
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+if __name__ == '__main__':
+    app.run(debug=True, host='0.0.0.0', port=5000)
